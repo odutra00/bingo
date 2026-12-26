@@ -47,7 +47,7 @@
     <p class="codigo">Código da cartela <strong id="codigo"></strong> <span id="faixa"></span></p>
     <div class="acoes">
       <button class="acao cheia" id="mostrar" aria-expanded="false">Fiz bingo! Mostrar QR</button>
-      <button class="acao" id="limpar">Limpar marcações</button>
+      <button class="acao" id="novo">Novo jogo</button>
     </div>
     <div id="qr" hidden></div>
   </section>
@@ -171,8 +171,10 @@
     if (abrirQr) $("qr").scrollIntoView({ behavior: "smooth", block: "end" });
   };
 
-  $("limpar").onclick = function () {
-    if (marcados.length) perguntar("Apagar todas as marcações?", "Manter", "Apagar tudo", function () {
+  // Mesma cartela, sem marcações e com o QR fechado.
+  $("novo").onclick = function () {
+    if (!marcados.length) { abrir(); return; }
+    perguntar("Começar um novo jogo? As marcações serão apagadas.", "Continuar neste", "Novo jogo", function () {
       marcados = []; salvar(); abrir();
     });
   };
