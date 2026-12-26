@@ -34,6 +34,9 @@
   .acao.cheia { background: var(--vermelho); color: #fff; }
   #qr { text-align: center; margin-top: 1rem; }
   #qr svg { width: min(75vw, 18rem); height: auto; background: #fff; border-radius: .7rem; }
+  #pergunta { position: fixed; inset: 0; display: grid; place-items: center; padding: 1.5rem; background: rgba(0, 0, 0, .55); }
+  #pergunta > div { width: 100%; max-width: 24rem; padding: 1.4rem; border-radius: 1.2rem; background: var(--fundo); }
+  #pergunta p { margin: 0 0 1.2rem; font-size: 1.35rem; font-weight: 700; text-align: center; }
   .aviso { font-size: 1.15rem; line-height: 1.5; }
 </style>
 </head>
@@ -54,6 +57,15 @@
     <p id="invalida" hidden>Este link está incompleto ou errado. Leia o QR de novo.</p>
   </section>
 </main>
+<div id="pergunta" role="alertdialog" aria-modal="true" aria-labelledby="pergunta-texto" hidden>
+  <div>
+    <p id="pergunta-texto"></p>
+    <div class="acoes">
+      <button class="acao cheia" id="pergunta-nao"></button>
+      <button class="acao" id="pergunta-sim"></button>
+    </div>
+  </div>
+</div>
 <script src="cartela.js"></script>
 <script src="qrcode.js"></script>
 <script>
@@ -72,6 +84,7 @@
 
   function abrir() {
     var dados = Cartela.lerEndereco(location.hash);
+    $("pergunta").hidden = true;
     $("cartela").hidden = !dados;
     $("vazia").hidden = !!dados;
     $("invalida").hidden = location.hash.length < 2;
@@ -87,6 +100,25 @@
     $("qr").hidden = true;
     $("mostrar").setAttribute("aria-expanded", "false");
     desenhar(Cartela.gerar(dados.codigo, dados.inicio, dados.fim));
+  }
+
+  // Janela própria: o navegador pode passar a bloquear confirm() quando ele aparece várias vezes.
+  function perguntar(texto, nao, sim, aoConfirmar) {
+    var antes = document.activeElement;
+    function fechar() {
+      $("pergunta").hidden = true;
+      document.onkeydown = null;
+      if (antes) antes.focus();
+    }
+    $("pergunta-texto").textContent = texto;
+    $("pergunta-nao").textContent = nao;
+    $("pergunta-sim").textContent = sim;
+    $("pergunta-nao").onclick = fechar;
+    $("pergunta-sim").onclick = function () { fechar(); aoConfirmar(); };
+    $("pergunta").onclick = function (e) { if (e.target === this) fechar(); };
+    document.onkeydown = function (e) { if (e.key === "Escape") fechar(); };
+    $("pergunta").hidden = false;
+    $("pergunta-nao").focus();
   }
 
   function desenhar(linhas) {
@@ -108,10 +140,17 @@
           e.textContent = n;
           e.setAttribute("aria-pressed", marcados.indexOf(n) >= 0);
           e.onclick = function () {
-            var i = marcados.indexOf(n);
-            if (i >= 0) marcados.splice(i, 1); else marcados.push(n);
-            e.setAttribute("aria-pressed", i < 0);
-            salvar();
+            if (marcados.indexOf(n) < 0) {
+              marcados.push(n);
+              e.setAttribute("aria-pressed", true);
+              salvar();
+              return;
+            }
+            perguntar("Desmarcar o " + n + "?", "Manter marcado", "Desmarcar", function () {
+              marcados.splice(marcados.indexOf(n), 1);
+              e.setAttribute("aria-pressed", false);
+              salvar();
+            });
           };
         }
         grade.appendChild(e);
@@ -133,9 +172,9 @@
   };
 
   $("limpar").onclick = function () {
-    if (marcados.length && confirm("Apagar todas as marcações desta cartela?")) {
+    if (marcados.length) perguntar("Apagar todas as marcações?", "Manter", "Apagar tudo", function () {
       marcados = []; salvar(); abrir();
-    }
+    });
   };
 
   // Mantém a tela acesa durante o jogo, quando o navegador permite.
