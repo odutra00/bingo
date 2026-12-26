@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cartela de Bingo</title>
+<meta name="description" content="Sua cartela de bingo. Toque nos números para marcar.">
+<meta property="og:title" content="Cartela de Bingo">
+<meta property="og:description" content="Sua cartela de bingo. Toque nos números para marcar.">
+<meta name="theme-color" content="#B3261E">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  :root { --vermelho: #B3261E; --fundo: #FFFBF5; --texto: #231A18; --casa: #F3E6DC; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--fundo); color: var(--texto); font-family: system-ui, sans-serif; }
+  main { max-width: 34rem; margin: 0 auto; padding: 1rem max(1rem, env(safe-area-inset-right)) 2rem max(1rem, env(safe-area-inset-left)); }
+  [hidden] { display: none !important; }
+  .grade { display: grid; grid-template-columns: repeat(5, 1fr); gap: .4rem; }
+  .letra { text-align: center; font-size: 2rem; font-weight: 900; color: var(--vermelho); line-height: 1.2; }
+  .casa {
+    aspect-ratio: 1; border: 0; border-radius: .7rem; padding: 0; background: var(--casa); color: var(--texto);
+    font: 700 clamp(1.3rem, 7.5vw, 2.4rem) system-ui, sans-serif;
+    touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  }
+  .casa.tres { font-size: clamp(1rem, 5.6vw, 1.9rem); }
+  .casa[aria-pressed="true"], .livre { background: var(--vermelho); color: #fff; }
+  .livre { display: grid; place-items: center; font-size: clamp(.7rem, 3.4vw, 1.1rem); }
+  .casa:focus-visible, .acao:focus-visible { outline: 3px solid #231A18; outline-offset: 2px; }
+  .codigo { text-align: center; margin: 1rem 0; }
+  .codigo strong { display: block; font-size: 2.2rem; letter-spacing: .08em; }
+  .acoes { display: flex; gap: .6rem; }
+  .acao { flex: 1; min-height: 3.2rem; border-radius: .9rem; border: 2px solid var(--vermelho); background: transparent; color: var(--vermelho); font: 700 1rem system-ui, sans-serif; }
+  .acao.cheia { background: var(--vermelho); color: #fff; }
+  #qr { text-align: center; margin-top: 1rem; }
+  #qr svg { width: min(75vw, 18rem); height: auto; background: #fff; border-radius: .7rem; }
+  .aviso { font-size: 1.15rem; line-height: 1.5; }
+</style>
+</head>
+<body>
+<main>
+  <section id="cartela" hidden>
+    <div class="grade" id="grade"></div>
+    <p class="codigo">Código da cartela <strong id="codigo"></strong> <span id="faixa"></span></p>
+    <div class="acoes">
+      <button class="acao cheia" id="mostrar" aria-expanded="false">Fiz bingo! Mostrar QR</button>
+      <button class="acao" id="limpar">Limpar marcações</button>
+    </div>
+    <div id="qr" hidden></div>
+  </section>
+  <section id="vazia" class="aviso" hidden>
+    <h1>Cartela de Bingo</h1>
+    <p>Peça a quem conduz o bingo o QR ou o link da sua cartela.</p>
+    <p id="invalida" hidden>Este link está incompleto ou errado. Leia o QR de novo.</p>
+  </section>
+</main>
+<script src="cartela.js"></script>
+<script src="qrcode.js"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var chave, marcados;
+
+  // Em aba anônima ou com armazenamento bloqueado, a cartela funciona, só não guarda as marcações.
+  function ler() {
+    try { return JSON.parse(localStorage.getItem("bingo:" + chave)) || []; } catch (e) { return []; }
+  }
+  function salvar() {
+    try { localStorage.setItem("bingo:" + chave, JSON.stringify(marcados)); } catch (e) { /* segue sem guardar */ }
+  }
+
+  function abrir() {
+    var dados = Cartela.lerEndereco(location.hash);
+    $("cartela").hidden = !dados;
+    $("vazia").hidden = !!dados;
+    $("invalida").hidden = location.hash.length < 2;
+    if (!dados) return;
+
+    var padrao = dados.inicio === 1 && dados.fim === 75;
+    chave = dados.codigo + (padrao ? "" : "." + dados.inicio + "-" + dados.fim);
+    marcados = ler();
+    var legivel = dados.codigo.slice(0, 3) + "-" + dados.codigo.slice(3);
+    document.title = "Cartela " + legivel;
+    $("codigo").textContent = legivel;
+    $("faixa").textContent = padrao ? "" : "Números de " + dados.inicio + " a " + dados.fim;
+    $("qr").hidden = true;
+    $("mostrar").setAttribute("aria-expanded", "false");
+    desenhar(Cartela.gerar(dados.codigo, dados.inicio, dados.fim));
+  }
+
+  function desenhar(linhas) {
+    var grade = $("grade");
+    grade.textContent = "";
+    "BINGO".split("").forEach(function (l) {
+      var e = document.createElement("div");
+      e.className = "letra"; e.textContent = l;
+      grade.appendChild(e);
+    });
+    linhas.forEach(function (linha) {
+      linha.forEach(function (n) {
+        var e = document.createElement(n === null ? "div" : "button");
+        e.className = "casa";
+        if (n === null) {
+          e.classList.add("livre"); e.textContent = "LIVRE";
+        } else {
+          if (n > 99) e.classList.add("tres");
+          e.textContent = n;
+          e.setAttribute("aria-pressed", marcados.indexOf(n) >= 0);
+          e.onclick = function () {
+            var i = marcados.indexOf(n);
+            if (i >= 0) marcados.splice(i, 1); else marcados.push(n);
+            e.setAttribute("aria-pressed", i < 0);
+            salvar();
+          };
+        }
+        grade.appendChild(e);
+      });
+    });
+  }
+
+  $("mostrar").onclick = function () {
+    var abrirQr = $("qr").hidden;
+    if (abrirQr) {
+      var qr = qrcode(0, "M");
+      qr.addData(location.href.split("#")[0] + "#" + chave);
+      qr.make();
+      $("qr").innerHTML = qr.createSvgTag({ cellSize: 6, margin: 24, scalable: true });
+    }
+    $("qr").hidden = !abrirQr;
+    $("mostrar").setAttribute("aria-expanded", abrirQr);
+    if (abrirQr) $("qr").scrollIntoView({ behavior: "smooth", block: "end" });
+  };
+
+  $("limpar").onclick = function () {
+    if (marcados.length && confirm("Apagar todas as marcações desta cartela?")) {
+      marcados = []; salvar(); abrir();
+    }
+  };
+
+  // Mantém a tela acesa durante o jogo, quando o navegador permite.
+  function manterAcesa() {
+    if (navigator.wakeLock && document.visibilityState === "visible") navigator.wakeLock.request("screen").catch(function () {});
+  }
+  document.addEventListener("visibilitychange", manterAcesa);
+  document.addEventListener("click", manterAcesa, { once: true });
+
+  window.addEventListener("hashchange", abrir);
+  abrir();
+  manterAcesa();
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});
+})();
+</script>
+</body>
+</html>

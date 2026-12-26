@@ -1,0 +1,10 @@
+{
+  "name": "Cartela de Bingo",
+  "short_name": "Bingo",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "display": "browser",
+  "background_color": "#FFFBF5",
+  "theme_color": "#B3261E",
+  "icons": [{ "src": "icone.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
