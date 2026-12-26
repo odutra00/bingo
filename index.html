@@ -37,6 +37,7 @@
   #pergunta { position: fixed; inset: 0; display: grid; place-items: center; padding: 1.5rem; background: rgba(0, 0, 0, .55); }
   #pergunta > div { width: 100%; max-width: 24rem; padding: 1.4rem; border-radius: 1.2rem; background: var(--fundo); }
   #pergunta p { margin: 0 0 1.2rem; font-size: 1.35rem; font-weight: 700; text-align: center; }
+  #pergunta-outra { width: 100%; margin-top: .6rem; }
   .aviso { font-size: 1.15rem; line-height: 1.5; }
 </style>
 </head>
@@ -64,6 +65,7 @@
       <button class="acao cheia" id="pergunta-nao"></button>
       <button class="acao" id="pergunta-sim"></button>
     </div>
+    <button class="acao" id="pergunta-outra" hidden></button>
   </div>
 </div>
 <script src="cartela.js"></script>
@@ -103,7 +105,8 @@
   }
 
   // Janela própria: o navegador pode passar a bloquear confirm() quando ele aparece várias vezes.
-  function perguntar(texto, nao, sim, aoConfirmar) {
+  // "outra" é uma terceira opção, só usada em "Novo jogo".
+  function perguntar(texto, nao, sim, aoConfirmar, outra, aoEscolherOutra) {
     var antes = document.activeElement;
     function fechar() {
       $("pergunta").hidden = true;
@@ -115,6 +118,9 @@
     $("pergunta-sim").textContent = sim;
     $("pergunta-nao").onclick = fechar;
     $("pergunta-sim").onclick = function () { fechar(); aoConfirmar(); };
+    $("pergunta-outra").hidden = !outra;
+    $("pergunta-outra").textContent = outra || "";
+    $("pergunta-outra").onclick = function () { fechar(); aoEscolherOutra(); };
     $("pergunta").onclick = function (e) { if (e.target === this) fechar(); };
     document.onkeydown = function (e) { if (e.key === "Escape") fechar(); };
     $("pergunta").hidden = false;
@@ -171,12 +177,23 @@
     if (abrirQr) $("qr").scrollIntoView({ behavior: "smooth", block: "end" });
   };
 
-  // Mesma cartela, sem marcações e com o QR fechado.
+  function apagarMarcacoes() {
+    marcados = [];
+    try { localStorage.removeItem("bingo:" + chave); } catch (e) { /* nada guardado */ }
+  }
+
+  // O código novo traz a cartela inteira; o app de quem conduz a recria a partir dele.
+  function trocarCartela() {
+    var faixa = chave.slice(6);
+    apagarMarcacoes();
+    var semente = crypto.getRandomValues(new Uint32Array(1))[0] >>> 7;
+    location.replace("#" + Cartela.codigoDe(semente) + faixa); // dispara hashchange, que abre a cartela
+  }
+
   $("novo").onclick = function () {
-    if (!marcados.length) { abrir(); return; }
-    perguntar("Começar um novo jogo? As marcações serão apagadas.", "Continuar neste", "Novo jogo", function () {
-      marcados = []; salvar(); abrir();
-    });
+    perguntar("Novo jogo: as marcações serão apagadas. Quer outra cartela?",
+      "Cancelar", "Outra cartela", trocarCartela,
+      "Jogar com a mesma", function () { apagarMarcacoes(); abrir(); });
   };
 
   // Mantém a tela acesa durante o jogo, quando o navegador permite.
