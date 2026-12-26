@@ -56,13 +56,14 @@
     });
   }
 
-  // "#K7M2QX" (1 a 75) ou "#K7M2QX.1-90".
+  // "#K7M2QX" (1 a 75) ou "#K7M2QX.1-90". A cartela gerada na página termina com "~" e a hora
+  // em que foi gerada (segundos desde 1970, em base 36): só vale se for anterior à primeira bola.
   function lerEndereco(hash) {
-    var m = /^#?([0-9A-Za-z-]+)(?:\.(\d{1,3})-(\d{1,3}))?$/.exec(hash);
+    var m = /^#?([0-9A-Za-z-]+)(?:\.(\d{1,3})-(\d{1,3}))?(?:~([0-9a-z]{1,8}))?$/.exec(hash);
     var codigo = m && normalizar(m[1]);
     if (!codigo) return null;
     var inicio = m[2] ? +m[2] : 1, fim = m[3] ? +m[3] : 75;
-    return inicio >= 1 && fim - inicio + 1 >= 25 ? { codigo: codigo, inicio: inicio, fim: fim } : null;
+    return inicio >= 1 && fim - inicio + 1 >= 25 ? { codigo: codigo, inicio: inicio, fim: fim, geradaEm: m[4] ? parseInt(m[4], 36) : null } : null;
   }
 
   var api = { codigoDe: codigoDe, normalizar: normalizar, gerar: gerar, lerEndereco: lerEndereco };
